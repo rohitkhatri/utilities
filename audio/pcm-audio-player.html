@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Play PCM16 Audio</title>
+</head>
+
+<body>
+    <h2>Play PCM16 Audio</h2>
+    <input type="file" id="fileInput" accept=".pcm" />
+    <button id="playBtn">Play</button>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const playBtn = document.getElementById('playBtn');
+        let audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        let audioBuffer = null;
+
+        playBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) {
+                alert('Please select a .pcm file.');
+                return;
+            }
+
+            const arrayBuffer = await file.arrayBuffer();
+
+            const sampleRate = 16000; // Change to your PCM sample rate
+            const isStereo = false;   // Change to true if stereo
+            const sampleCount = arrayBuffer.byteLength / 2; // 16-bit samples
+            const channelCount = isStereo ? 2 : 1;
+
+            // Convert raw PCM16 data into Float32Array
+            const pcmData = new DataView(arrayBuffer);
+            const audioData = new Float32Array(sampleCount);
+
+            for (let i = 0; i < sampleCount; i++) {
+                const sample = pcmData.getInt16(i * 2, true); // little-endian
+                audioData[i] = sample / 32768; // normalize to [-1.0, 1.0]
+            }
+
+            // Create AudioBuffer
+            const buffer = audioContext.createBuffer(channelCount, sampleCount, sampleRate);
+
+            for (let ch = 0; ch < channelCount; ch++) {
+                const channel = buffer.getChannelData(ch);
+                for (let i = 0; i < sampleCount; i += channelCount) {
+                    channel[i / channelCount] = audioData[i + ch];
+                }
+            }
+
+            // Play it
+            const source = audioContext.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioContext.destination);
+            source.start();
+        });
+    </script>
+</body>
+
+</html>
